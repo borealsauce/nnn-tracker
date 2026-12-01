@@ -47,11 +47,18 @@ tr.dim td{color:var(--muted)}th.t,td.t{text-align:left!important}
 tr.cur td{background:#e8b92326!important;font-weight:700}
 .info{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--muted);font-size:13px;margin:2px 0 14px}.info b{color:var(--txt);font-weight:600}
 .card .v.sm{font-size:20px}
+
+.kv{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;font-size:13px;margin-top:8px}
+.kv b{color:var(--muted);font:600 11px Inter;letter-spacing:.08em;text-transform:uppercase;padding-top:2px}
+.kv span{color:var(--txt)}
+.card.lease{min-width:0}.card.lease .v{font-size:28px}
+.tag{display:inline-block;font:700 10px Inter;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--gb);border-radius:999px;padding:2px 8px;color:var(--gold);margin-right:6px}
+.subpills{margin:0 0 10px}
 </style></head><body>
 <div id="gate"><form onsubmit="go(event)"><h1>NNN Tracker</h1><p class="muted">Enter password</p><input id="pw" type="password" autofocus><button>Open</button><div id="err" class="neg"></div></form></div>
-<div class="top"><div class="wrap"><h1>NNN Tracker</h1><div class="muted">Parma Gas Station · Popeyes Orange City · 5 Ross Ct Greensboro · <span id="gen"></span></div></div></div>
+<div class="top"><div class="wrap"><h1>NNN Tracker</h1><div class="muted">Parma Gas Station · Popeyes Orange City · 5 Ross Ct Greensboro · Leases &amp; Loan · <span id="gen"></span></div></div></div>
 <div class="wrap" id="app" style="display:none">
-<div class="pills" id="tabs" style="margin-top:16px"><button class="pill" data-t="all">All</button><button class="pill" data-t="parma">Parma Gas Station</button><button class="pill" data-t="popeyes">Popeyes Orange City</button><button class="pill" data-t="ross">5 Ross Ct Greensboro</button></div>
+<div class="pills" id="tabs" style="margin-top:16px"><button class="pill" data-t="all">All</button><button class="pill" data-t="parma">Parma Gas Station</button><button class="pill" data-t="popeyes">Popeyes Orange City</button><button class="pill" data-t="ross">5 Ross Ct Greensboro</button><button class="pill" data-t="leases">Leases &amp; Loan</button></div>
 <section data-s="A"><div class="cards" id="hero"></div><h2>Properties</h2><div class="cards" id="pcards"></div>
 <div class="grid2"><div><h2>Rent by Year</h2><div class="chartbox" id="cHist"></div></div><div><h2>Contract Rent to Lease End</h2><div class="chartbox" id="cProj"></div></div></div>
 <h2>Summary</h2><div class="scroll" id="tSum"></div>
@@ -61,6 +68,23 @@ tr.cur td{background:#e8b92326!important;font-weight:700}
 <section data-s="P"><div class="info" id="pinfo"></div><div class="cards" id="pc"></div>
 <h2>Escalation Schedule</h2><div class="chartbox" id="cSch"></div><div class="scroll" style="margin-top:12px" id="tSch"></div>
 <div class="grid2"><div><h2>Rent by Year</h2><div class="scroll" id="tPY"></div></div><div><h2>Deposits Received</h2><div class="scroll" id="tDep"></div></div></div></section>
+<section data-s="L">
+<div class="cards" id="lHero"></div>
+<div class="grid2" style="margin-top:16px">
+  <div class="card lease" id="lParma"></div>
+  <div class="card lease" id="lPopeyes"></div>
+</div>
+<div class="card lease" id="lLoan" style="margin-top:16px"></div>
+<h2>Critical Dates</h2><div class="scroll" id="tDates"></div>
+<h2>Parma Rent Schedule</h2>
+<div class="pills subpills" id="parmaRange"></div>
+<div class="scroll" id="tParmaSched"></div>
+<h2>Popeyes Rent Schedule</h2>
+<div class="pills subpills" id="popRange"></div>
+<div class="scroll" id="tPopSched"></div>
+<h2>Popeyes Loan Balances</h2><div class="scroll" id="tLoanBal"></div>
+</section>
+
 <br></div>
 <script>
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -137,9 +161,120 @@ function fx(){const vis=[...document.querySelectorAll('#app section')].filter(s=
  vis.forEach(s=>s.querySelectorAll('.card.hero .v').forEach(e=>e.classList.add('shim')));
  vis.forEach(s=>s.querySelectorAll('td:not(.t),.card .v').forEach(e=>{if(e.children.length==0)countUp(e)}));
  setTimeout(()=>document.querySelectorAll('.bar i').forEach(i=>i.style.width=i.dataset.w+'%'),RM?0:300);}
+
+let lRange={parma:'all',popeyes:'all'};
+const ISO=s=>s?fd(s):'—';
+function kv(rows){return `<div class="kv">${rows.map(([k,v])=>`<b>${k}</b><span>${v}</span>`).join('')}</div>`}
+function lcard(el,L,kind){
+  const cur=L.current||{}, nxt=L.nextBump;
+  const rent=kind==='parma'&&L.actuals&&L.actuals.length?L.actuals[L.actuals.length-1].monthly:cur.monthly;
+  const signed=cur.monthly;
+  const sub=kind==='parma'
+    ? `Signed schedule ${$(signed)}/mo now · next +2% ${ISO(nxt&&nxt.start)} → ${$(nxt&&nxt.monthly)}/mo`
+    : `Now through ${ISO(cur.end)} · next +1.75% ${ISO(nxt&&nxt.start)} → ${$(nxt&&nxt.monthly)}/mo`;
+  el.innerHTML=`<div class="l">${L.name}</div><div class="v pos">${$(kind==='parma'?signed:cur.monthly)}<span style="font-size:14px;font-weight:600;color:var(--muted)"> / mo signed</span></div>
+    <div class="s">${sub}</div>`+kv([
+      ['Address',L.addr],
+      ['Tenant',L.tenant],
+      ['Landlord',L.landlord],
+      ['Term',`${ISO(L.effective)} – ${ISO(L.initialEnd)}`],
+      ['Options',L.options],
+      ['If all options',ISO(L.fullyExtendedEnd)],
+      ['Bump',L.bump],
+      ['Structure',L.structure],
+      ['Guaranty',L.guaranteedBy],
+    ]);
+}
+function leases(){
+  const L=D.leases, loan=D.loan, P=L.parma, Y=L.popeyes;
+  const ds=loan.dscr;
+  document.getElementById('lHero').innerHTML=
+    card('Parma signed rent',P.current.monthly,`Lease year ${P.current.period} · ${ISO(P.current.start)} – ${ISO(P.current.end)}`,'',1)
+    +card('Popeyes rent',Y.current.monthly,`Lease year ${Y.current.period} · ${ISO(Y.current.start)} – ${ISO(Y.current.end)}`,'',1)
+    +card('Popeyes P&amp;I',-loan.monthlyPI,`${$(-loan.annualDebtService)} / yr debt service`)
+    +card('Popeyes net / mo',loan.netCashFlowMonthly,`DSCR ${ds}x · ${$(loan.netCashFlowAnnual)} / yr net`,'',1);
+  lcard(document.getElementById('lParma'),P,'parma');
+  lcard(document.getElementById('lPopeyes'),Y,'popeyes');
+  const lastBal=loan.balances[loan.balances.length-1];
+  document.getElementById('lLoan').innerHTML=`<div class="l">Popeyes loan</div>
+    <div class="v">${$(lastBal.balance)}</div>
+    <div class="s">${lastBal.label}</div>`+kv([
+      ['Lender',loan.currentLender],
+      ['Originated',`${loan.originatedLender} · ${ISO(loan.noteDate)}`],
+      ['Account',loan.account],
+      ['Original principal',$(loan.originalPrincipal)],
+      ['Monthly P&amp;I',$(loan.monthlyPI)],
+      ['Annual debt service',$(loan.annualDebtService)],
+      ['Current rent (gross)',`${$(loan.currentRentMonthly)} / mo · ${$(loan.currentRentAnnual)} / yr`],
+      ['Net after P&amp;I',`${$(loan.netCashFlowMonthly)} / mo · ${$(loan.netCashFlowAnnual)} / yr`],
+      ['DSCR',`${loan.dscr}x (current annual rent ÷ annual debt service)`],
+      ['2025 interest',$(loan.interest2025)+' (Form 1098 Box 1)'],
+      ['Recorded',loan.instrument],
+      ['Not in file',loan.missing.join(' ')],
+    ]);
+  const raw=[];
+  if(P.nextBump) raw.push([P.name,'Rent bump',P.nextBump.start,`+2% to ${$(P.nextBump.monthly)}/mo`]);
+  if(Y.nextBump) raw.push([Y.name,'Rent bump',Y.nextBump.start,`+1.75% to ${$(Y.nextBump.monthly)}/mo`]);
+  P.optionDeadlines.forEach(o=>raw.push([P.name,o.option+' opt-out notice',o.noticeDue,`120 days before ${ISO(o.termStart)} (${ISO(o.termEnd)} end)`]));
+  Y.optionDeadlines.forEach(o=>raw.push([Y.name,o.option+' opt-out notice',o.noticeDue,`1 year before prior term ends · option ${ISO(o.termStart)} – ${ISO(o.termEnd)}`]));
+  raw.push([P.name,'Initial term ends',P.initialEnd,'Last day of the 20-year initial term']);
+  raw.push([Y.name,'Initial term ends',Y.initialEnd,'20th anniversary of month-end of Effective Date']);
+  tbl('tDates',['Property','Event','Date','Detail'],raw.map(r=>[r[0],r[1],D8(r[2]),r[3]]));
+  rangePills('parmaRange','parma',P);
+  rangePills('popRange','popeyes',Y);
+  drawSched('tParmaSched',P,'parma');
+  drawSched('tPopSched',Y,'popeyes');
+  tbl('tLoanBal',['Date','Balance','Source'],loan.balances.map(b=>[D8(b.date),M(b.balance),b.label]));
+}
+function rangePills(id,key,L){
+  const cur=lRange[key];
+  const opts=[['all','Initial + options'],['initial','Initial term only'],['future','Current & future']];
+  document.getElementById(id).innerHTML=opts.map(([k,l])=>`<button class="pill${cur===k?' on':''}" data-k="${key}" data-r="${k}">${l}</button>`).join('');
+}
+function filt(L,key){
+  const r=lRange[key], today=D.today, idx=L.currentIdx||0;
+  return L.sched.filter((row,i)=>{
+    if(r==='initial') return row.period==='Initial';
+    if(r==='future') return i>=idx;
+    return true;
+  });
+}
+function drawSched(id,L,key){
+  const rows=filt(L,key), idx=L.currentIdx, today=D.today;
+  const actualMap={};
+  (L.actuals||[]).forEach(a=>{actualMap[a.year]=a;});
+  const head=['Lease year','Period','Start','End','Monthly rent','Annual rent','Bump $','Bump %'].concat(key==='parma'?['Actual collected']:[]);
+  const body=rows.map(row=>{
+    const y=parseInt(row.start.slice(0,4),10);
+    const act=actualMap[y]||actualMap[y+1]&&row.start<=`${y+1}-12-31`?null:null;
+    // For Parma, show actuals on calendar years overlapping the lease year start year+1 for 2025/2026 notes on the lease year that contains most of that calendar year — simpler: annotate lease years that overlap known actual calendar years via a note in last col when start year or end year matches.
+    let actual='—';
+    if(key==='parma'){
+      const bits=[];
+      (L.actuals||[]).forEach(a=>{
+        const a0=`${a.year}-01-01`, a1=`${a.year}-12-31`;
+        if(!(a1<row.start||a0>row.end)){
+          bits.push(a.monthly?`${a.year}: ${$(a.monthly)}/mo`:`${a.year}: ${$(a.annual)}/yr`);
+        }
+      });
+      actual=bits.join(' · ')||'—';
+    }
+    const rec=[N(row.n+1),row.period,D8(row.start),D8(row.end),M(row.monthly),M(row.annual),M(row.bump),row.pct?{v:row.pct+'%',d:row.pct}:{v:'—',d:0}];
+    if(key==='parma') rec.push(actual);
+    return rec;
+  });
+  // highlight current
+  const curStart=L.current&&L.current.start;
+  tbl(id,head,body,null,i=>rows[i]&&rows[i].start===curStart?'cur':(rows[i]&&rows[i].end<today?'dim':''));
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.subpills .pill'); if(!b)return;
+  lRange[b.dataset.k]=b.dataset.r; leases();
+});
+
 function view(t){tab=t;localStorage.nnntab=t;document.querySelectorAll('#tabs .pill').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- const s=t=='all'?'A':'P';document.querySelectorAll('section[data-s]').forEach(x=>x.style.display=x.dataset.s===s?'':'none');
- if(t=='all')all();else prop(t);fx();}
+ const s=t=='all'?'A':t=='leases'?'L':'P';document.querySelectorAll('section[data-s]').forEach(x=>x.style.display=x.dataset.s===s?'':'none');
+ if(t=='all')all();else if(t=='leases')leases();else prop(t);fx();}
 document.addEventListener('click',e=>{const b=e.target.closest('#tabs .pill');if(b)view(b.dataset.t)});
 async function go(e){e.preventDefault();try{const pw=document.getElementById('pw').value;D=await decrypt(pw);sessionStorage.nnnpw=pw;}catch(x){document.getElementById('err').textContent='Wrong password';return;}
  document.getElementById('gate').remove();document.getElementById('app').style.display='';document.getElementById('gen').textContent='Updated '+D.generated;
