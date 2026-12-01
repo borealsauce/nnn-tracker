@@ -167,12 +167,11 @@ const ISO=s=>s?fd(s):'—';
 function kv(rows){return `<div class="kv">${rows.map(([k,v])=>`<b>${k}</b><span>${v}</span>`).join('')}</div>`}
 function lcard(el,L,kind){
   const cur=L.current||{}, nxt=L.nextBump;
-  const rent=kind==='parma'&&L.actuals&&L.actuals.length?L.actuals[L.actuals.length-1].monthly:cur.monthly;
-  const signed=cur.monthly;
   const sub=kind==='parma'
-    ? `Signed schedule ${$(signed)}/mo now · next +2% ${ISO(nxt&&nxt.start)} → ${$(nxt&&nxt.monthly)}/mo`
+    ? `2026 rent · next +2% ${ISO(nxt&&nxt.start)} → ${$(nxt&&nxt.monthly)}/mo`
     : `Now through ${ISO(cur.end)} · next +1.75% ${ISO(nxt&&nxt.start)} → ${$(nxt&&nxt.monthly)}/mo`;
-  el.innerHTML=`<div class="l">${L.name}</div><div class="v pos">${$(kind==='parma'?signed:cur.monthly)}<span style="font-size:14px;font-weight:600;color:var(--muted)"> / mo signed</span></div>
+  const disc=kind==='parma'&&L.discrepancy?[['Note',L.discrepancy]]:[];
+  el.innerHTML=`<div class="l">${L.name}</div><div class="v pos">${$(cur.monthly)}<span style="font-size:14px;font-weight:600;color:var(--muted)"> / mo</span></div>
     <div class="s">${sub}</div>`+kv([
       ['Address',L.addr],
       ['Tenant',L.tenant],
@@ -183,13 +182,13 @@ function lcard(el,L,kind){
       ['Bump',L.bump],
       ['Structure',L.structure],
       ['Guaranty',L.guaranteedBy],
-    ]);
+    ].concat(disc));
 }
 function leases(){
   const L=D.leases, loan=D.loan, P=L.parma, Y=L.popeyes;
   const ds=loan.dscr;
   document.getElementById('lHero').innerHTML=
-    card('Parma signed rent',P.current.monthly,`Lease year ${P.current.period} · ${ISO(P.current.start)} – ${ISO(P.current.end)}`,'',1)
+    card('Parma rent',P.current.monthly,`${$(P.current.annual)} / yr · next +2% ${ISO(P.nextBump&&P.nextBump.start)} → ${$(P.nextBump&&P.nextBump.monthly)}/mo`,'',1)
     +card('Popeyes rent',Y.current.monthly,`Lease year ${Y.current.period} · ${ISO(Y.current.start)} – ${ISO(Y.current.end)}`,'',1)
     +card('Popeyes P&amp;I',-loan.monthlyPI,`${$(-loan.annualDebtService)} / yr debt service`)
     +card('Popeyes net / mo',loan.netCashFlowMonthly,`DSCR ${ds}x · ${$(loan.netCashFlowAnnual)} / yr net`,'',1);
